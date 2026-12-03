@@ -108,7 +108,10 @@ export default function AdminVentesPage() {
       return next;
     });
   }
-  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+  // Tri de la liste : par date de commande, ou par date de livraison (les
+  // commandes sans date de livraison restent à la fin).
+  type SortOrder = "desc" | "asc" | "livraison_desc" | "livraison_asc";
+  const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
 
   function toggleCustomer(key: string) {
     setCustomerFilter((prev) => {
@@ -296,8 +299,18 @@ export default function AdminVentesPage() {
   const visibleOrders = deliveredOrders
     .filter(matchesFilters)
     .sort((a, b) => {
-      const diff = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      return sortOrder === "desc" ? diff : -diff;
+      // Date de commande, plus récentes d'abord.
+      const byOrderDate = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      if (sortOrder === "desc") return byOrderDate;
+      if (sortOrder === "asc") return -byOrderDate;
+      // Date de livraison : sans date = toujours à la fin ; à date égale, par date de commande.
+      if (a.delivery_date && b.delivery_date && a.delivery_date !== b.delivery_date) {
+        const ascending = a.delivery_date < b.delivery_date ? -1 : 1;
+        return sortOrder === "livraison_asc" ? ascending : -ascending;
+      }
+      if (a.delivery_date && !b.delivery_date) return -1;
+      if (!a.delivery_date && b.delivery_date) return 1;
+      return byOrderDate;
     });
 
   // Seules les commandes cochées ET affichées sont modifiées : un filtre qui
@@ -497,11 +510,13 @@ export default function AdminVentesPage() {
             <select
               aria-label="Trier par date"
               value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as "desc" | "asc")}
+              onChange={(e) => setSortOrder(e.target.value as SortOrder)}
               className="rounded-lg border border-border bg-white px-2 py-1.5"
             >
-              <option value="desc">Plus récentes d&apos;abord</option>
-              <option value="asc">Plus anciennes d&apos;abord</option>
+              <option value="desc">Commande : récentes d&apos;abord</option>
+              <option value="asc">Commande : anciennes d&apos;abord</option>
+              <option value="livraison_desc">Livraison : récentes d&apos;abord</option>
+              <option value="livraison_asc">Livraison : anciennes d&apos;abord</option>
             </select>
             <button
               type="button"
@@ -752,7 +767,8 @@ export default function AdminVentesPage() {
                       {order.recipe_name_snapshot} x{order.quantity}
                     </p>
                     <p className="text-sm text-muted">
-                      {order.customer_name} · {formatDate(order.created_at)}
+                      {order.customer_name} · commandée le {formatDate(order.created_at)}
+                      {order.delivery_date ? ` · livraison le ${formatDate(`${order.delivery_date}T12:00:00`)}` : ""}
                     </p>
                     <p className="mt-0.5 text-xs text-muted">
                       {order.order_type === "vendu"
