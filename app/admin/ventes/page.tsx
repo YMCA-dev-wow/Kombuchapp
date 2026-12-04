@@ -111,7 +111,26 @@ export default function AdminVentesPage() {
   // Tri de la liste : par date de commande, ou par date de livraison (les
   // commandes sans date de livraison restent à la fin).
   type SortOrder = "desc" | "asc" | "livraison_desc" | "livraison_asc";
-  const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
+  const SORT_STORAGE_KEY = "ventes-liste-tri";
+  const SORT_VALUES: SortOrder[] = ["desc", "asc", "livraison_desc", "livraison_asc"];
+  // Dernier tri choisi, retenu d'une ouverture à l'autre sur cet appareil.
+  const [sortOrder, setSortOrder] = useState<SortOrder>(() => {
+    try {
+      const saved = typeof window !== "undefined" ? window.localStorage.getItem(SORT_STORAGE_KEY) : null;
+      return SORT_VALUES.includes(saved as SortOrder) ? (saved as SortOrder) : "desc";
+    } catch {
+      return "desc";
+    }
+  });
+
+  function changeSortOrder(next: SortOrder) {
+    setSortOrder(next);
+    try {
+      window.localStorage.setItem(SORT_STORAGE_KEY, next);
+    } catch {
+      // Stockage indisponible (navigation privée…) : le choix ne sera juste pas retenu.
+    }
+  }
 
   function toggleCustomer(key: string) {
     setCustomerFilter((prev) => {
@@ -510,7 +529,7 @@ export default function AdminVentesPage() {
             <select
               aria-label="Trier par date"
               value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+              onChange={(e) => changeSortOrder(e.target.value as SortOrder)}
               className="rounded-lg border border-border bg-white px-2 py-1.5"
             >
               <option value="desc">Commande : récentes d&apos;abord</option>
