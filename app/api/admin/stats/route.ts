@@ -26,6 +26,8 @@ type Row = {
   created_at: string;
   order_type: "vendu" | "donne";
   unit_amount: number | null;
+  delivery_status: "a_livrer" | "livree";
+  recurring_id: string | null;
 };
 
 function aggregateByPeriod(rows: Row[], labelFn: (d: Date) => string) {
@@ -85,7 +87,9 @@ export async function GET() {
   const [{ data, error }, { data: recipesData, error: recipesError }] = await Promise.all([
     supabaseAdmin
       .from("orders")
-      .select("customer_name, recipe_name_snapshot, quantity, created_at, order_type, unit_amount")
+      .select(
+        "customer_name, recipe_name_snapshot, quantity, created_at, order_type, unit_amount, delivery_status, recurring_id"
+      )
       .eq("status", "confirmee")
       .order("created_at", { ascending: true }),
     supabaseAdmin.from("recipes").select("quantity"),
@@ -98,7 +102,10 @@ export async function GET() {
     return NextResponse.json({ error: recipesError.message }, { status: 500 });
   }
 
-  const rows = (data ?? []) as Row[];
+  // Les livraisons de clients réguliers créées d'avance (2 semaines) ne sont
+  // comptées qu'une fois livrées : tant qu'elles sont « à livrer », ce ne sont
+  // que des prévisions et elles fausseraient les bouteilles parties et les sommes.
+  const rows = ((data ?? []) as Row[]).filter((r) => !(r.recurring_id && r.delivery_status === "a_livrer"));
 
   const totalsMap = new Map<string, number>();
   let totalSoldOrGiven = 0;

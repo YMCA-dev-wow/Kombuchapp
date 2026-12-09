@@ -20,6 +20,7 @@ export function AdminNav() {
     { href: "/admin/recipes", label: "Recettes" },
     { href: "/admin/ventes", label: "Ventes" },
     { href: "/admin/commandes", label: "Commandes" },
+    { href: "/admin/reguliers", label: "Réguliers" },
     { href: "/admin/suivi", label: "Suivi" },
     { href: "/admin/abonnes", label: "Abonnés" },
   ];

@@ -169,8 +169,14 @@ export default function AdminVentesPage() {
   }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadAll();
+    // Crée d'abord les livraisons des clients réguliers des 2 prochaines
+    // semaines (idempotent), puis charge les ventes. Un échec de la création
+    // ne doit jamais empêcher d'afficher les ventes.
+    fetch("/api/admin/reguliers/generer", { method: "POST" })
+      .catch(() => null)
+      .finally(() => {
+        loadAll();
+      });
   }, []);
 
   // Un clic (ou un appui) hors de la liste des clients, ou la touche Échap,

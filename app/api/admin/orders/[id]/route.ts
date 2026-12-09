@@ -66,6 +66,26 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+
+  // Livraison d'un client régulier supprimée = semaine sautée : on retient sa
+  // date pour ne pas la recréer automatiquement (le client reste régulier).
+  const { data: existing } = await supabaseAdmin
+    .from("orders")
+    .select("recurring_id, recurring_date")
+    .eq("id", id)
+    .single();
+  if (existing?.recurring_id && existing.recurring_date) {
+    const { data: regular } = await supabaseAdmin
+      .from("regular_clients")
+      .select("skipped_dates")
+      .eq("id", existing.recurring_id)
+      .single();
+    if (regular) {
+      const skipped = Array.from(new Set([...(regular.skipped_dates ?? []), existing.recurring_date]));
+      await supabaseAdmin.from("regular_clients").update({ skipped_dates: skipped }).eq("id", existing.recurring_id);
+    }
+  }
+
   const { error } = await supabaseAdmin.from("orders").delete().eq("id", id);
 
   if (error) {

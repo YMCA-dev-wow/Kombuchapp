@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { NotifyStockButton } from "@/components/admin/NotifyStockButton";
+import { generateRecurringOrders } from "@/lib/regulars";
 
 // Cette page dépend de données live (stock, commandes en attente) et est
 // protégée par le proxy (session admin) : elle ne doit jamais être mise
@@ -8,6 +9,9 @@ import { NotifyStockButton } from "@/components/admin/NotifyStockButton";
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
+  // Crée les livraisons des clients réguliers des 2 prochaines semaines (idempotent).
+  await generateRecurringOrders();
+
   const [
     { count: recipesCount },
     { count: pendingCount },

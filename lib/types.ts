@@ -26,6 +26,9 @@ export type Order = {
   in_f2: boolean;
   // Date de livraison prévue (AAAA-MM-JJ), optionnelle.
   delivery_date: string | null;
+  // Commande créée automatiquement pour un client régulier (et sa date d'origine).
+  recurring_id: string | null;
+  recurring_date: string | null;
   created_at: string;
 };
 
@@ -60,5 +63,21 @@ export type CustomOrder = {
 export type Subscriber = {
   id: string;
   email: string;
+  created_at: string;
+};
+
+// Client régulier : prend chaque semaine une quantité fixe, le même jour.
+export type RegularClient = {
+  id: string;
+  customer_name: string;
+  quantity: number;
+  // Jour de livraison ISO : 1 = lundi … 7 = dimanche.
+  weekday: number;
+  order_type: "vendu" | "donne";
+  // Montant total de la livraison (comme pour une commande), optionnel.
+  unit_amount: number | null;
+  active: boolean;
+  // Livraisons sautées (AAAA-MM-JJ) : elles ne sont jamais recréées.
+  skipped_dates: string[];
   created_at: string;
 };

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { CustomOrder, Order, Recipe } from "@/lib/types";
 import { findMatchingRecipe } from "@/lib/matchRecipe";
 import { formatDesiredDate } from "@/lib/customOrderChanges";
+import { PLACEHOLDER_RECIPE } from "@/lib/regularsShared";
 import { RecipeNameSelect } from "@/components/RecipeNameSelect";
 
 type RowSettings = {
@@ -75,6 +76,9 @@ type Item =
 // Bouteilles en F2 (seconde fermentation) : une couleur dédiée repère les
 // lignes déjà lancées en production.
 const F2_BADGE = "rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-medium text-amber-900";
+// Livraison d'un client régulier, et goût encore à renseigner.
+const REGULAR_BADGE = "rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-900";
+const TODO_BADGE = "rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-800";
 function cardClass(inF2: boolean): string {
   return `space-y-2 rounded-lg border p-3 ${inF2 ? "border-amber-300 bg-amber-100" : "border-border bg-white/70"}`;
 }
@@ -160,7 +164,8 @@ export function PendingCustomOrders({
     setEditingKey(`${item.kind}:${item.id}`);
     setEditError(null);
     setEditFields({
-      recipeName: item.recipe,
+      // Goût provisoire d'un régulier : le menu repart vide pour en choisir un.
+      recipeName: item.recipe === PLACEHOLDER_RECIPE ? "" : item.recipe,
       quantity: item.quantity,
       customerName: item.customer,
       date: item.deliveryDate ?? "",
@@ -175,6 +180,10 @@ export function PendingCustomOrders({
 
   async function saveEdit(item: Item) {
     if (!editFields) return;
+    if (!editFields.recipeName.trim()) {
+      setEditError("Choisis un goût.");
+      return;
+    }
     setBusyId(`edit:${item.id}`);
     setEditError(null);
     const res =
@@ -215,7 +224,9 @@ export function PendingCustomOrders({
     const what =
       item.kind === "demande"
         ? "Cette demande sera supprimée (aucun email n'est envoyé)."
-        : "Cette commande sera supprimée ; le stock ne sera pas modifié.";
+        : item.order.recurring_id
+          ? "Cette livraison sera sautée (le client reste régulier, les semaines suivantes sont conservées)."
+          : "Cette commande sera supprimée ; le stock ne sera pas modifié.";
     if (!window.confirm(`Supprimer définitivement ${item.quantity} x ${item.recipe} pour ${item.customer} ?\n${what} Action irréversible.`)) {
       return;
     }
@@ -522,6 +533,10 @@ export function PendingCustomOrders({
                 {item.deliveryDate ? ` · livraison ${shortDate(item.deliveryDate)}` : ""}
               </span>
               {item.inF2 && <span className={`ml-1.5 ${F2_BADGE}`}>F2</span>}
+              {item.kind === "livraison" && item.order.recurring_id && (
+                <span className={`ml-1.5 ${REGULAR_BADGE}`}>Régulier</span>
+              )}
+              {item.recipe === PLACEHOLDER_RECIPE && <span className={`ml-1.5 ${TODO_BADGE}`}>goût à renseigner</span>}
             </span>
             <span className="shrink-0">× {item.quantity}</span>
           </button>
@@ -691,6 +706,8 @@ export function PendingCustomOrders({
               {order.recipe_name_snapshot} × {order.quantity}
             </span>
             {inF2 && <span className={F2_BADGE}>F2</span>}
+            {order.recurring_id && <span className={REGULAR_BADGE}>Régulier</span>}
+            {order.recipe_name_snapshot === PLACEHOLDER_RECIPE && <span className={TODO_BADGE}>goût à renseigner</span>}
           </p>
           <p className="text-xs text-muted">
             {order.customer_name} · {ORIGIN_LABELS[order.created_by]} ·{" "}
