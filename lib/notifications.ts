@@ -51,6 +51,12 @@ export type NotificationEvent =
       desiredDate?: string | null;
     }
   | {
+      // Un client vient de créer son compte (« Mon compte ») : le producteur
+      // associe son adresse au nom utilisé dans ses commandes précédentes.
+      type: "nouveau_compte_client";
+      email: string;
+    }
+  | {
       // Demande "sur commande" honorée : les bouteilles sont prêtes.
       type: "commande_sur_commande_prete";
       recipeName: string;
@@ -193,6 +199,19 @@ function buildMessages(event: NotificationEvent): Message[] {
           html: `<p>${validee ? "Bonne nouvelle, ta demande a été validée." : "Ta demande n'a malheureusement pas pu être validée."}</p>
                  ${changesHtml}
                  ${event.adminNote ? `<p>${event.adminNote}</p>` : ""}`,
+        });
+      }
+      break;
+    }
+    case "nouveau_compte_client": {
+      if (adminEmail) {
+        const siteUrl = process.env.SITE_URL ?? "https://ymcakombucha.com";
+        messages.push({
+          to: adminEmail,
+          subject: `Nouveau compte client : ${event.email}`,
+          html: `<p>Un client vient de créer son compte : <strong>${escapeHtml(event.email)}</strong>.</p>
+                 <p>Associe cette adresse au nom que tu avais noté dans ses commandes précédentes, pour qu'il retrouve son historique et ses statistiques :</p>
+                 <p><a href="${siteUrl}/admin/comptes">Ouvrir « Comptes clients »</a></p>`,
         });
       }
       break;

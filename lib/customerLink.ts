@@ -2,6 +2,17 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { normalizeEmail } from "@/lib/customerAuth";
 
+// Nombre de comptes clients dont l'adresse n'est rattachée à aucune commande :
+// le producteur doit les associer au nom de ses commandes précédentes.
+export async function countCustomersWithoutOrders(): Promise<number> {
+  const [{ data: customers }, { data: orders }] = await Promise.all([
+    supabaseAdmin.from("customers").select("email"),
+    supabaseAdmin.from("orders").select("customer_email").not("customer_email", "is", null),
+  ]);
+  const emails = new Set((orders ?? []).map((o) => (o.customer_email as string).trim().toLowerCase()));
+  return (customers ?? []).filter((c) => !emails.has((c.email as string).toLowerCase())).length;
+}
+
 // Résout l'email d'un compte client saisi par le producteur pour rattacher un
 // client régulier à ce compte. `undefined` = champ non fourni (rien à changer),
 // `null` = détacher, sinon l'id du compte. Erreur si l'adresse est invalide ou

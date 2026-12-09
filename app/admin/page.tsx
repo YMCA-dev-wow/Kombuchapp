@@ -2,6 +2,7 @@ import Link from "next/link";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { NotifyStockButton } from "@/components/admin/NotifyStockButton";
 import { generateRecurringOrders } from "@/lib/regulars";
+import { countCustomersWithoutOrders } from "@/lib/customerLink";
 
 // Cette page dépend de données live (stock, commandes en attente) et est
 // protégée par le proxy (session admin) : elle ne doit jamais être mise
@@ -43,6 +44,8 @@ export default async function AdminDashboardPage() {
 
   // Même compteur que la zone « À honorer » de l'onglet Ventes.
   const toHonorCount = (customToHonorCount ?? 0) + (toDeliverCount ?? 0);
+  // Comptes clients à associer au nom de leurs commandes précédentes.
+  const accountsToLinkCount = await countCustomersWithoutOrders();
 
   const inStock = (activeRecipes ?? []).filter((r) => r.quantity > 0);
   const outOfStock = (activeRecipes ?? []).filter((r) => r.quantity <= 0);
@@ -66,6 +69,17 @@ export default async function AdminDashboardPage() {
           <p className="text-2xl font-semibold">{pendingCount ?? 0}</p>
           <p className="text-sm text-muted">demandes en attente</p>
         </Link>
+        {accountsToLinkCount > 0 && (
+          <Link
+            href="/admin/comptes"
+            className="col-span-2 rounded-xl border border-accent/40 bg-accent/5 p-4"
+          >
+            <p className="text-2xl font-semibold">{accountsToLinkCount}</p>
+            <p className="text-sm text-muted">
+              compte{accountsToLinkCount > 1 ? "s" : ""} client à associer à ses commandes
+            </p>
+          </Link>
+        )}
         {toHonorCount > 0 && (
           <Link
             href="/admin/ventes"

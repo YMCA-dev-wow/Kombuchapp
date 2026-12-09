@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { getIronSession, type SessionOptions } from "iron-session";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { sendLoginEmail } from "@/lib/notifications";
+import { notify, sendLoginEmail } from "@/lib/notifications";
 
 // ---------------------------------------------------------------------
 // Connexion des CLIENTS (espace « Mon compte »), sans mot de passe :
@@ -196,6 +196,9 @@ export async function findOrCreateCustomer(email: string): Promise<Customer | nu
     console.error("[customerAuth] création du compte échouée:", error);
     return null;
   }
+  // Le producteur est prévenu pour associer l'adresse au nom de ses commandes
+  // précédentes (un email qui échoue ne bloque jamais la connexion).
+  await notify({ type: "nouveau_compte_client", email });
   return data as Customer;
 }
 
