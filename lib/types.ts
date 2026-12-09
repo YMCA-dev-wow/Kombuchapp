@@ -79,5 +79,10 @@ export type RegularClient = {
   active: boolean;
   // Livraisons sautées (AAAA-MM-JJ) : elles ne sont jamais recréées.
   skipped_dates: string[];
+  // Compte client rattaché (le client gère alors lui-même ses livraisons) et
+  // auteur de la création.
+  customer_id: string | null;
+  created_by: "admin" | "client";
+  customers?: { email: string; name: string | null } | null;
   created_at: string;
 };

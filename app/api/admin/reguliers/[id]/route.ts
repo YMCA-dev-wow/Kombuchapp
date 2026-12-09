@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { generateRecurringOrders, todayInParis } from "@/lib/regulars";
 import { PLACEHOLDER_RECIPE } from "@/lib/regularsShared";
+import { resolveCustomerId } from "@/lib/customerLink";
 import type { RegularClient } from "@/lib/types";
 
 // Livraisons à venir d'un régulier dont le goût n'est pas encore renseigné
@@ -31,11 +32,17 @@ export async function PATCH(
     orderType?: "vendu" | "donne";
     unitAmount?: number | null;
     active?: boolean;
+    customerEmail?: string | null;
   };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+  }
+
+  const link = await resolveCustomerId(body.customerEmail);
+  if (!link.ok) {
+    return NextResponse.json({ error: link.error }, { status: 400 });
   }
 
   const { data: current, error: readError } = await supabaseAdmin
@@ -74,6 +81,7 @@ export async function PATCH(
   }
   if (body.unitAmount !== undefined && body.orderType !== "donne") update.unit_amount = body.unitAmount;
   if (typeof body.active === "boolean") update.active = body.active;
+  if (link.customerId !== undefined) update.customer_id = link.customerId;
 
   const { data, error } = await supabaseAdmin
     .from("regular_clients")

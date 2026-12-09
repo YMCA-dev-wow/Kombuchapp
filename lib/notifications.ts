@@ -460,3 +460,39 @@ export async function sendContactMessage(input: {
   }
   return { ok: true };
 }
+
+// -----------------------------------------------------------------------
+// CONNEXION CLIENT (espace « Mon compte ») : un lien à usage unique, valable
+// quelques minutes, et un code à 6 chiffres équivalent (utile dans l'appli
+// installée sur iPhone, où un lien s'ouvrirait dans Safari et non dans l'appli).
+// -----------------------------------------------------------------------
+export async function sendLoginEmail(
+  email: string,
+  link: string,
+  code: string,
+  validMinutes: number
+): Promise<void> {
+  if (!resend) {
+    console.log("[notifications:email] RESEND_API_KEY absent, email de connexion ignoré.");
+    return;
+  }
+  const html = `<p>Bonjour,</p>
+                <p>Voici ton lien pour te connecter à ton espace YMCA Kombucha :</p>
+                <p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#7a8450;color:#ffffff;border-radius:999px;text-decoration:none">Me connecter</a></p>
+                <p>Ce lien est valable ${validMinutes} minutes et ne fonctionne qu'une seule fois.</p>
+                <p>Tu utilises l'appli installée sur ton téléphone ? Saisis plutôt ce code dans la page de connexion : <strong style="font-size:18px;letter-spacing:2px">${code}</strong></p>
+                <p style="font-size:12px;color:#888888">Si tu n'as pas demandé ce lien, ignore simplement ce message : personne ne peut se connecter sans lui.</p>`;
+  try {
+    const { error } = await resend.emails.send({
+      from: fromEmail,
+      to: [email],
+      replyTo,
+      subject: "Ton lien de connexion à YMCA Kombucha",
+      html,
+      text: htmlToText(html),
+    });
+    if (error) console.error(`[notifications:email] échec du mail de connexion à ${email}:`, error);
+  } catch (err) {
+    console.error(`[notifications:email] échec du mail de connexion à ${email}:`, err);
+  }
+}

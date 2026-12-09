@@ -10,9 +10,11 @@ type Fields = {
   weekday: number;
   orderType: "vendu" | "donne";
   unitAmount: number | "";
+  // Email du compte client rattaché (optionnel) : le client gère alors lui-même ses livraisons.
+  customerEmail: string;
 };
 
-const EMPTY: Fields = { customerName: "", quantity: 1, weekday: 4, orderType: "vendu", unitAmount: "" };
+const EMPTY: Fields = { customerName: "", quantity: 1, weekday: 4, orderType: "vendu", unitAmount: "", customerEmail: "" };
 
 function weekdayLabel(weekday: number): string {
   return WEEKDAYS.find((d) => d.value === weekday)?.label ?? "?";
@@ -115,6 +117,16 @@ function RegularForm({
           />
         )}
       </div>
+      <label className="block text-xs text-muted">
+        Compte client (email, optionnel)
+        <input
+          type="email"
+          value={fields.customerEmail}
+          onChange={(e) => setFields({ ...fields, customerEmail: e.target.value })}
+          placeholder="Laisse vide si le client n'a pas de compte"
+          className="mt-0.5 block w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground"
+        />
+      </label>
       {error && <p className="text-xs text-danger">{error}</p>}
       <div className="flex gap-2">
         <button
@@ -162,6 +174,7 @@ export default function AdminReguliersPage() {
       weekday: fields.weekday,
       orderType: fields.orderType,
       unitAmount: fields.orderType === "vendu" && fields.unitAmount !== "" ? Number(fields.unitAmount) : null,
+      customerEmail: fields.customerEmail.trim() || null,
     };
   }
 
@@ -270,6 +283,7 @@ export default function AdminReguliersPage() {
                     weekday: r.weekday,
                     orderType: r.order_type,
                     unitAmount: r.unit_amount ?? "",
+                    customerEmail: r.customers?.email ?? "",
                   }}
                   submitLabel="Enregistrer"
                   busy={busy}
@@ -283,6 +297,12 @@ export default function AdminReguliersPage() {
                     <div className="min-w-0">
                       <p className="font-medium">{r.customer_name}</p>
                       <p className="text-xs text-muted">{describe(r)}</p>
+                      {r.customers && (
+                        <p className="mt-0.5 text-xs text-muted">
+                          Compte client : {r.customers.email}
+                          {r.created_by === "client" ? " · programmé par le client" : ""}
+                        </p>
+                      )}
                     </div>
                     {!r.active && (
                       <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs">En pause</span>

@@ -45,6 +45,8 @@ export default function RootLayout({
           <span className="px-2">&middot;</span>
           <Link href="/contact">Contact</Link>
           <span className="px-2">&middot;</span>
+          <Link href="/compte">Mon compte</Link>
+          <span className="px-2">&middot;</span>
           <Link href="/admin/login">Espace producteur</Link>
           <InstallAppLink />
         </footer>

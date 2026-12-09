@@ -1,0 +1,24 @@
+import "server-only";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { normalizeEmail } from "@/lib/customerAuth";
+
+// Résout l'email d'un compte client saisi par le producteur pour rattacher un
+// client régulier à ce compte. `undefined` = champ non fourni (rien à changer),
+// `null` = détacher, sinon l'id du compte. Erreur si l'adresse est invalide ou
+// si le client ne s'est encore jamais connecté (aucun compte).
+export async function resolveCustomerId(
+  rawEmail: string | null | undefined
+): Promise<{ ok: true; customerId: string | null | undefined } | { ok: false; error: string }> {
+  if (rawEmail === undefined) return { ok: true, customerId: undefined };
+  if (rawEmail === null || rawEmail.trim() === "") return { ok: true, customerId: null };
+  const email = normalizeEmail(rawEmail);
+  if (!email) return { ok: false, error: "Adresse email du compte invalide." };
+  const { data } = await supabaseAdmin.from("customers").select("id").eq("email", email).maybeSingle();
+  if (!data) {
+    return {
+      ok: false,
+      error: "Aucun compte avec cette adresse : le client doit d'abord se connecter une fois depuis « Mon compte ».",
+    };
+  }
+  return { ok: true, customerId: data.id as string };
+}

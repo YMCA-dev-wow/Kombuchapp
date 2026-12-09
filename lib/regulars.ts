@@ -8,15 +8,52 @@ export function todayInParis(): string {
   return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 }
 
-function addDays(iso: string, days: number): string {
+export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
 // Jour de la semaine ISO (1 = lundi … 7 = dimanche).
-function isoWeekday(iso: string): number {
+export function isoWeekday(iso: string): number {
   return new Date(`${iso}T00:00:00Z`).getUTCDay() || 7;
+}
+
+// Un client modifie ou saute une livraison au plus tard N jours avant elle :
+// ensuite le producteur a déjà préparé les bouteilles.
+export const CLIENT_CUTOFF_DAYS = 3;
+
+// Première date que le client peut encore modifier.
+export function clientMinDate(): string {
+  return addDays(todayInParis(), CLIENT_CUTOFF_DAYS);
+}
+
+// Dates (jour donné de la semaine) comprises dans le délai de modification :
+// quand un client crée, reprend ou déplace un régulier, on les marque comme
+// sautées pour ne pas lui imposer une livraison à la dernière minute.
+export function datesWithinCutoff(weekday: number): string[] {
+  const today = todayInParis();
+  const dates: string[] = [];
+  for (let i = 0; i < CLIENT_CUTOFF_DAYS; i++) {
+    const date = addDays(today, i);
+    if (isoWeekday(date) === weekday) dates.push(date);
+  }
+  return dates;
+}
+
+// Livraisons prévues d'un régulier sur les prochaines semaines (d'après sa
+// définition, sans dépendre de la création des commandes).
+export function upcomingDeliveries(regular: RegularClient): { date: string; skipped: boolean; modifiable: boolean }[] {
+  if (!regular.active) return [];
+  const today = todayInParis();
+  const minDate = clientMinDate();
+  const list: { date: string; skipped: boolean; modifiable: boolean }[] = [];
+  for (let i = 0; i < GENERATION_DAYS_AHEAD; i++) {
+    const date = addDays(today, i);
+    if (isoWeekday(date) !== regular.weekday) continue;
+    list.push({ date, skipped: (regular.skipped_dates ?? []).includes(date), modifiable: date >= minDate });
+  }
+  return list;
 }
 
 // Crée les commandes des clients réguliers actifs pour les prochains jours

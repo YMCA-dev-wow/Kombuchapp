@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { generateRecurringOrders } from "@/lib/regulars";
+import { resolveCustomerId } from "@/lib/customerLink";
 
 // Clients réguliers (commandes récurrentes). Protégé par proxy.ts (session admin).
 
 export async function GET() {
   const { data, error } = await supabaseAdmin
     .from("regular_clients")
-    .select("*")
+    .select("*, customers(email, name)")
     .order("created_at", { ascending: true });
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -22,11 +23,17 @@ export async function POST(request: NextRequest) {
     weekday?: number;
     orderType?: "vendu" | "donne";
     unitAmount?: number | null;
+    customerEmail?: string | null;
   };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+  }
+
+  const link = await resolveCustomerId(body.customerEmail);
+  if (!link.ok) {
+    return NextResponse.json({ error: link.error }, { status: 400 });
   }
 
   const customerName = (body.customerName ?? "").trim();
@@ -51,6 +58,7 @@ export async function POST(request: NextRequest) {
       weekday,
       order_type: orderType,
       unit_amount: orderType === "donne" ? null : (body.unitAmount ?? null),
+      customer_id: link.customerId ?? null,
     })
     .select()
     .single();
