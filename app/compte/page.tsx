@@ -14,6 +14,9 @@ type Me = {
   cutoffDays: number;
 };
 
+// Nombre de commandes affichées avant « Voir les commandes précédentes ».
+const HISTORY_PREVIEW = 5;
+
 function weekdayLabel(weekday: number): string {
   return WEEKDAYS.find((d) => d.value === weekday)?.label ?? "?";
 }
@@ -345,6 +348,8 @@ export default function ComptePage() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [nameInput, setNameInput] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
+  // Historique : les 5 dernières commandes, le reste se déplie.
+  const [showAllHistory, setShowAllHistory] = useState(false);
 
   async function load() {
     const res = await call("/api/compte/moi", "GET");
@@ -441,19 +446,33 @@ export default function ComptePage() {
                 livraisons de tes régulières déjà faites, apparaîtront ici.
               </p>
             ) : (
-              <ul className="space-y-1.5 rounded-xl border border-border bg-white/60 p-3 text-sm">
-                {me.history.map((h) => (
-                  <li key={h.id} className="flex items-baseline justify-between gap-2">
-                    <span className="min-w-0">
-                      {h.quantity} × {h.recipe}
-                    </span>
-                    <span className="shrink-0 text-xs text-muted">
-                      {h.date.slice(8, 10)}/{h.date.slice(5, 7)}/{h.date.slice(0, 4)}
-                      {h.delivered ? "" : " · à venir"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <div className="space-y-2 rounded-xl border border-border bg-white/60 p-3 text-sm">
+                <ul className="space-y-1.5">
+                  {(showAllHistory ? me.history : me.history.slice(0, HISTORY_PREVIEW)).map((h) => (
+                    <li key={h.id} className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0">
+                        {h.quantity} × {h.recipe}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted">
+                        {h.date.slice(8, 10)}/{h.date.slice(5, 7)}/{h.date.slice(0, 4)}
+                        {h.delivered ? "" : " · à venir"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {me.history.length > HISTORY_PREVIEW && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllHistory((v) => !v)}
+                    aria-expanded={showAllHistory}
+                    className="flex w-full items-center justify-center gap-1 rounded-full border border-border bg-white py-1.5 text-xs"
+                  >
+                    {showAllHistory
+                      ? "Réduire ▴"
+                      : `Voir les ${me.history.length - HISTORY_PREVIEW} commandes précédentes ▾`}
+                  </button>
+                )}
+              </div>
             )}
           </section>
 
