@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { WEEKDAYS } from "@/lib/regularsShared";
+import { CustomerStats } from "@/components/CustomerStats";
 
 type Delivery = { date: string; skipped: boolean; modifiable: boolean };
 type Regular = { id: string; quantity: number; weekday: number; active: boolean; deliveries: Delivery[] };
@@ -454,6 +455,11 @@ export default function ComptePage() {
                 ))}
               </ul>
             )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-sm font-medium">Mes statistiques</h2>
+            <CustomerStats />
           </section>
         </>
       )}

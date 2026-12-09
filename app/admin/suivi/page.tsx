@@ -11,6 +11,7 @@ import {
   LabelList,
   ResponsiveContainer,
 } from "recharts";
+import { CHART_COLORS as COLORS } from "@/lib/chartColors";
 
 type CustomerTotal = { name: string; total: number; recipes: { name: string; total: number }[] };
 // Filtre du graphe par client : toutes les bouteilles, seulement les vendues ou les offertes.
@@ -37,8 +38,6 @@ type Stats = {
 
 type Period = "semaine" | "mois";
 
-// Palette de couleurs pour distinguer les recettes dans les graphiques.
-const COLORS = ["#7a8450", "#b3452f", "#4a7a8a", "#c9a227", "#8a5a8a", "#5a8a6a", "#a26b3f", "#3f5f8a"];
 // Nombre de périodes affichées (les plus récentes) pour rester lisible sur mobile.
 const MAX_PERIODS = 12;
 // Nombre de clients affichés avant « Voir les autres clients ».
