@@ -279,8 +279,10 @@ function Viewer({ rewind, onClose }: { rewind: Rewind; onClose: () => void }) {
   const slide = slides[index];
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70" role="dialog" aria-label={`Rewind ${rewind.year}`}>
+      {/* Plein écran sur téléphone (toute la largeur et toute la hauteur visibles) ;
+          sur grand écran, une fenêtre verticale centrée. */}
       <div
-        className="relative flex h-[100dvh] w-full max-w-sm flex-col overflow-hidden sm:h-[min(760px,92dvh)] sm:rounded-3xl"
+        className="relative flex h-full w-full flex-col overflow-hidden sm:h-[min(760px,92dvh)] sm:max-w-sm sm:rounded-3xl"
         style={{ background: slide.bg, color: slide.fg }}
         onTouchStart={(e) => setTouchX(e.touches[0].clientX)}
         onTouchEnd={(e) => {
@@ -309,7 +311,7 @@ function Viewer({ rewind, onClose }: { rewind: Rewind; onClose: () => void }) {
           ×
         </button>
 
-        <div className="flex flex-1 flex-col justify-between p-7 pt-12">{slide.node}</div>
+        <div className="flex flex-1 flex-col justify-between p-7 pb-20 pt-12">{slide.node}</div>
 
         <button aria-label="Écran précédent" onClick={prev} className="absolute bottom-0 left-0 top-16 z-10 w-1/3" />
         <button aria-label="Écran suivant" onClick={next} className="absolute bottom-0 right-0 top-16 z-10 w-2/3" />

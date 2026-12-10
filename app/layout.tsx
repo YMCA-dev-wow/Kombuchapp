@@ -39,15 +39,22 @@ export default function RootLayout({
         <Header />
         <main className="mx-auto w-full max-w-md flex-1 px-4 py-6">{children}</main>
         <footer className="mx-auto w-full max-w-md px-4 py-6 text-center text-xs text-muted">
-          <a href="/decharge-responsabilite.pdf" download className="underline">
+          {/* whitespace-nowrap : un lien ne se coupe jamais en deux lignes, ce sont les liens qui passent à la ligne. */}
+          <a href="/decharge-responsabilite.pdf" download className="whitespace-nowrap underline">
             Décharge de responsabilité (PDF)
           </a>
           <span className="px-2">&middot;</span>
-          <Link href="/contact">Contact</Link>
+          <Link href="/contact" className="whitespace-nowrap">
+            Contact
+          </Link>
           <span className="px-2">&middot;</span>
-          <Link href="/compte">Mon compte</Link>
+          <Link href="/compte" className="whitespace-nowrap">
+            Mon compte
+          </Link>
           <span className="px-2">&middot;</span>
-          <Link href="/admin/login">Espace producteur</Link>
+          <Link href="/admin/login" className="whitespace-nowrap">
+            Espace producteur
+          </Link>
           <InstallAppLink />
         </footer>
       </body>
