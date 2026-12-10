@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { MONTH_NAMES, WEEKDAY_NAMES, REWIND_END, type Rewind } from "@/lib/rewindShared";
+import { REWIND_SEEN_KEY, notifyAccountChange } from "@/components/AccountButton";
 
 const MONTH_INITIALS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 
@@ -361,7 +362,16 @@ export function RewindBanner() {
           Ton année en kombucha en quelques écrans. Disponible jusqu&apos;au {endDay} {endMonth}.
         </p>
         <button
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setOpen(true);
+            // Le point rouge de l'icône de compte disparaît une fois le Rewind ouvert.
+            try {
+              window.localStorage.setItem(REWIND_SEEN_KEY, "1");
+            } catch {
+              // Stockage indisponible : le point restera simplement affiché.
+            }
+            notifyAccountChange();
+          }}
           className="mt-3 rounded-full bg-white px-4 py-2 text-sm font-medium"
           style={{ color: "#4d5530" }}
         >

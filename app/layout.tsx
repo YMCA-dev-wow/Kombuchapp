@@ -48,9 +48,6 @@ export default function RootLayout({
             <Link href="/contact" className="whitespace-nowrap">
               Contact
             </Link>
-            <Link href="/compte" className="whitespace-nowrap">
-              Mon compte
-            </Link>
             <Link href="/admin/login" className="whitespace-nowrap">
               Espace producteur
             </Link>

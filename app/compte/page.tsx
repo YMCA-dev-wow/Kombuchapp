@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { WEEKDAYS } from "@/lib/regularsShared";
 import { CustomerStats } from "@/components/CustomerStats";
 import { RewindBanner } from "@/components/RewindBanner";
+import { notifyAccountChange } from "@/components/AccountButton";
 
 type Delivery = { date: string; skipped: boolean; modifiable: boolean };
 type Regular = { id: string; quantity: number; weekday: number; active: boolean; deliveries: Delivery[] };
@@ -367,13 +368,16 @@ export default function ComptePage() {
     e.preventDefault();
     setNameError(null);
     const res = await call("/api/compte/moi", "PATCH", { name: nameInput });
-    if (res.ok) await load();
-    else setNameError((res.data.error as string) ?? "Une erreur est survenue.");
+    if (res.ok) {
+      await load();
+      notifyAccountChange();
+    } else setNameError((res.data.error as string) ?? "Une erreur est survenue.");
   }
 
   async function logout() {
     await call("/api/compte/deconnexion", "POST");
     setMe(null);
+    notifyAccountChange();
   }
 
   async function deleteAccount() {
@@ -385,8 +389,10 @@ export default function ComptePage() {
       return;
     }
     const res = await call("/api/compte/moi", "DELETE");
-    if (res.ok) setMe(null);
-    else window.alert((res.data.error as string) ?? "La suppression a échoué.");
+    if (res.ok) {
+      setMe(null);
+      notifyAccountChange();
+    } else window.alert((res.data.error as string) ?? "La suppression a échoué.");
   }
 
   if (me === undefined) return <p className="text-sm text-muted">Chargement...</p>;
@@ -395,7 +401,12 @@ export default function ComptePage() {
     return (
       <div>
         <h1 className="mb-3 text-xl font-semibold">Mon compte</h1>
-        <LoginForm onLoggedIn={load} />
+        <LoginForm
+          onLoggedIn={() => {
+            notifyAccountChange();
+            load();
+          }}
+        />
       </div>
     );
   }

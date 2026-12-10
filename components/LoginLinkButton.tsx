@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { notifyAccountChange } from "@/components/AccountButton";
 
 // Le lien de l'email ouvre cette page, qui n'est PAS connectée d'elle-même :
 // c'est le clic sur le bouton qui valide le lien (les antivirus et aperçus de
@@ -21,6 +22,7 @@ export function LoginLinkButton({ token }: { token: string }) {
         body: JSON.stringify({ token }),
       });
       if (res.ok) {
+        notifyAccountChange();
         router.push("/compte");
         router.refresh();
         return;
