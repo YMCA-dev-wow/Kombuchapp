@@ -423,11 +423,15 @@ export default function AdminVentesPage() {
               className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm"
             >
               <option value="">-- Recette hors catalogue (saisie libre) --</option>
-              {recipes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
+              {/* Recettes du moment en premier, marquées d'une étoile. */}
+              {[...recipes]
+                .sort((a, b) => Number(b.is_featured) - Number(a.is_featured))
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.is_featured ? "★ " : ""}
+                    {r.name}
+                  </option>
+                ))}
             </select>
             <p className="mt-1 text-xs text-muted">
               Une commande manuelle ne modifie jamais le stock et n&apos;envoie aucun email. Pour une commande prise
@@ -673,6 +677,7 @@ export default function AdminVentesPage() {
                     value={editFields.recipeName}
                     onChange={(name) => setEditFields({ ...editFields, recipeName: name })}
                     names={recipes.map((r) => r.name)}
+                    featured={recipes.filter((r) => r.is_featured).map((r) => r.name)}
                     required
                   />
                   <div className="flex gap-2">

@@ -104,6 +104,18 @@ export default function AdminRecipesPage() {
     setBusyId(null);
   }
 
+  // « Recette du moment » : mise en avant dans toutes les listes de choix de goût.
+  async function handleToggleFeatured(recipe: Recipe) {
+    setBusyId(recipe.id);
+    await fetch(`/api/admin/recipes/${recipe.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isFeatured: !recipe.is_featured }),
+    });
+    await loadRecipes();
+    setBusyId(null);
+  }
+
   function startEditing(recipe: Recipe) {
     setEditingId(recipe.id);
     setEditName(recipe.name);
@@ -189,7 +201,9 @@ export default function AdminRecipesPage() {
           {recipes.map((recipe) => (
             <div
               key={recipe.id}
-              className="rounded-xl border border-border bg-white/60 p-4"
+              className={`rounded-xl border p-4 ${
+                recipe.is_featured ? "border-amber-300 bg-amber-50" : "border-border bg-white/60"
+              }`}
             >
               {editingId === recipe.id ? (
                 <div className="space-y-2">
@@ -223,7 +237,13 @@ export default function AdminRecipesPage() {
               ) : (
                 <div className="flex items-center justify-between">
                   <button onClick={() => startEditing(recipe)} className="text-left">
-                    <p className="font-medium underline decoration-dotted">{recipe.name}</p>
+                    <p className="font-medium underline decoration-dotted">
+                      {recipe.is_featured && <span className="mr-1.5 no-underline">★</span>}
+                      {recipe.name}
+                    </p>
+                    {recipe.is_featured && (
+                      <p className="text-xs font-medium text-amber-800">Recette du moment</p>
+                    )}
                     {recipe.description && (
                       <p className="text-xs text-muted">{recipe.description}</p>
                     )}
@@ -271,6 +291,18 @@ export default function AdminRecipesPage() {
                     className="rounded-full border border-border px-3 py-1.5 text-xs disabled:opacity-50"
                   >
                     {recipe.active ? "Masquer" : "Activer"}
+                  </button>
+                  <button
+                    onClick={() => handleToggleFeatured(recipe)}
+                    disabled={busyId === recipe.id}
+                    aria-pressed={recipe.is_featured}
+                    className={`rounded-full border px-3 py-1.5 text-xs disabled:opacity-50 ${
+                      recipe.is_featured
+                        ? "border-amber-400 bg-amber-200 font-medium text-amber-900"
+                        : "border-border"
+                    }`}
+                  >
+                    {recipe.is_featured ? "★ Recette du moment" : "☆ Recette du moment"}
                   </button>
                 </div>
               )}

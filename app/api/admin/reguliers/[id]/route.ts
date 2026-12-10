@@ -31,7 +31,6 @@ export async function PATCH(
     weekday?: number;
     orderType?: "vendu" | "donne";
     unitAmount?: number | null;
-    active?: boolean;
     customerEmail?: string | null;
   };
   try {
@@ -80,7 +79,6 @@ export async function PATCH(
     if (body.orderType === "donne") update.unit_amount = null;
   }
   if (body.unitAmount !== undefined && body.orderType !== "donne") update.unit_amount = body.unitAmount;
-  if (typeof body.active === "boolean") update.active = body.active;
   if (link.customerId !== undefined) update.customer_id = link.customerId;
 
   const { data, error } = await supabaseAdmin
@@ -95,9 +93,10 @@ export async function PATCH(
   const after = data as RegularClient;
 
   let removed = 0;
-  // Pause, ou changement de jour : les livraisons à venir sans goût renseigné
-  // sont retirées (celles du nouveau jour sont recréées plus bas).
-  if ((before.active && !after.active) || before.weekday !== after.weekday) {
+  // Changement de jour : les livraisons à venir sans goût renseigné sont
+  // retirées (celles du nouveau jour sont recréées plus bas). Les pauses se
+  // gèrent à part (voir /pauses).
+  if (before.weekday !== after.weekday) {
     removed = await removeUpcomingPlaceholderOrders(id);
   }
 

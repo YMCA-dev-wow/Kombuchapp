@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { PLACEHOLDER_RECIPE } from "@/lib/regularsShared";
 
 export async function PATCH(
   request: NextRequest,
@@ -26,7 +27,11 @@ export async function PATCH(
   }
 
   const update: Record<string, unknown> = {};
-  if (body.recipeName !== undefined) update.recipe_name_snapshot = body.recipeName.trim();
+  if (body.recipeName !== undefined) {
+    update.recipe_name_snapshot = body.recipeName.trim();
+    // Le producteur a choisi le goût (sauf s'il remet « Goût à renseigner »).
+    update.flavor_set_by = body.recipeName.trim() === PLACEHOLDER_RECIPE ? null : "admin";
+  }
   if (body.quantity !== undefined) update.quantity = body.quantity;
   if (body.customerName !== undefined) update.customer_name = body.customerName.trim();
   if (body.createdAt !== undefined) update.created_at = new Date(body.createdAt).toISOString();

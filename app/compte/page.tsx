@@ -5,30 +5,19 @@ import { WEEKDAYS } from "@/lib/regularsShared";
 import { CustomerStats } from "@/components/CustomerStats";
 import { RewindBanner } from "@/components/RewindBanner";
 import { notifyAccountChange } from "@/components/AccountButton";
+import { CustomerRegularCard, type CatalogRecipe, type CustomerRegular } from "@/components/CustomerRegularCard";
 
-type Delivery = { date: string; skipped: boolean; modifiable: boolean };
-type Regular = { id: string; quantity: number; weekday: number; active: boolean; deliveries: Delivery[] };
 type HistoryItem = { id: string; date: string; recipe: string; quantity: number; delivered: boolean };
 type Me = {
   customer: { email: string; name: string | null };
-  regulars: Regular[];
+  regulars: CustomerRegular[];
   history: HistoryItem[];
-  cutoffDays: number;
+  today: string;
+  recipes: CatalogRecipe[];
 };
 
 // Nombre de commandes affichées avant « Voir les commandes précédentes ».
 const HISTORY_PREVIEW = 5;
-
-function weekdayLabel(weekday: number): string {
-  return WEEKDAYS.find((d) => d.value === weekday)?.label ?? "?";
-}
-
-// "2026-12-10" -> "jeudi 10/12"
-function formatDate(iso: string): string {
-  const d = new Date(`${iso}T12:00:00`);
-  const day = d.toLocaleDateString("fr-FR", { weekday: "long" });
-  return `${day} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-}
 
 async function call(url: string, method: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   try {
@@ -142,149 +131,6 @@ function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
         En te connectant, tu acceptes que ton adresse email, ton nom et tes commandes soient conservés pour gérer tes
         livraisons. Tu peux supprimer ton compte à tout moment depuis cette page.
       </p>
-    </div>
-  );
-}
-
-function RegularCard({ regular, cutoffDays, onChange }: { regular: Regular; cutoffDays: number; onChange: () => void }) {
-  const [editing, setEditing] = useState(false);
-  const [quantity, setQuantity] = useState(regular.quantity);
-  const [weekday, setWeekday] = useState(regular.weekday);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function act(promise: Promise<{ ok: boolean; data: Record<string, unknown> }>, done?: () => void) {
-    setBusy(true);
-    setError(null);
-    const res = await promise;
-    if (res.ok) {
-      done?.();
-      onChange();
-    } else {
-      setError((res.data.error as string) ?? "Une erreur est survenue.");
-    }
-    setBusy(false);
-  }
-
-  return (
-    <div className="space-y-3 rounded-xl border border-border bg-white/60 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="font-medium">
-            {regular.quantity} bouteille{regular.quantity > 1 ? "s" : ""} chaque {weekdayLabel(regular.weekday)}
-          </p>
-          <p className="text-xs text-muted">Le goût est choisi par le producteur selon sa fabrication du moment.</p>
-        </div>
-        {!regular.active && (
-          <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs">En pause</span>
-        )}
-      </div>
-
-      {regular.active && regular.deliveries.length > 0 && (
-        <ul className="space-y-1.5 text-sm">
-          {regular.deliveries.map((d) => (
-            <li key={d.date} className="flex items-center justify-between gap-2">
-              <span className={d.skipped ? "text-muted line-through" : ""}>{formatDate(d.date)}</span>
-              {d.modifiable ? (
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    act(call(`/api/compte/reguliers/${regular.id}/livraison`, "POST", { date: d.date, skip: !d.skipped }))
-                  }
-                  className="rounded-full border border-border px-3 py-1 text-xs disabled:opacity-50"
-                >
-                  {d.skipped ? "Rétablir" : "Sauter"}
-                </button>
-              ) : (
-                <span className="text-xs text-muted">{d.skipped ? "sautée" : "déjà en préparation"}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {regular.active && (
-        <p className="text-[11px] text-muted">
-          Tu peux modifier ou sauter une livraison jusqu&apos;à {cutoffDays} jours avant sa date. Après, contacte le
-          producteur.
-        </p>
-      )}
-
-      {editing && (
-        <div className="space-y-2 rounded-lg border border-border bg-white p-3">
-          <div className="flex gap-2">
-            <label className="flex-1 text-xs text-muted">
-              Bouteilles par semaine
-              <input
-                type="number"
-                min={1}
-                max={12}
-                value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
-                className="mt-0.5 block w-full rounded-lg border border-border bg-white px-2 py-2 text-sm text-foreground"
-              />
-            </label>
-            <label className="flex-1 text-xs text-muted">
-              Jour de livraison
-              <select
-                value={weekday}
-                onChange={(e) => setWeekday(Number(e.target.value))}
-                className="mt-0.5 block w-full rounded-lg border border-border bg-white px-2 py-2 text-sm text-foreground"
-              >
-                {WEEKDAYS.map((d) => (
-                  <option key={d.value} value={d.value}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="flex gap-2">
-            <button
-              disabled={busy}
-              onClick={() =>
-                act(call(`/api/compte/reguliers/${regular.id}`, "PATCH", { quantity, weekday }), () => setEditing(false))
-              }
-              className="rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground disabled:opacity-50"
-            >
-              Enregistrer
-            </button>
-            <button onClick={() => setEditing(false)} className="rounded-full border border-border px-3 py-1.5 text-xs">
-              Annuler
-            </button>
-          </div>
-        </div>
-      )}
-
-      {error && <p className="text-xs text-danger">{error}</p>}
-
-      {!editing && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setEditing(true)}
-            className="rounded-full border border-border px-3 py-1.5 text-xs"
-          >
-            Modifier
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => act(call(`/api/compte/reguliers/${regular.id}`, "PATCH", { active: !regular.active }))}
-            className="rounded-full border border-border px-3 py-1.5 text-xs disabled:opacity-50"
-          >
-            {regular.active ? "Mettre en pause" : "Reprendre"}
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm("Arrêter cette livraison régulière ?")) {
-                act(call(`/api/compte/reguliers/${regular.id}`, "DELETE"));
-              }
-            }}
-            className="ml-auto rounded-full border border-danger px-3 py-1.5 text-xs text-danger disabled:opacity-50"
-          >
-            Arrêter
-          </button>
-        </div>
-      )}
     </div>
   );
 }
@@ -447,7 +293,7 @@ export default function ComptePage() {
           <section className="space-y-3">
             <h2 className="text-sm font-medium">Mes livraisons régulières</h2>
             {me.regulars.map((r) => (
-              <RegularCard key={r.id} regular={r} cutoffDays={me.cutoffDays} onChange={load} />
+              <CustomerRegularCard key={r.id} regular={r} today={me.today} recipes={me.recipes} onChange={load} />
             ))}
             {me.regulars.length < 3 && <NewRegularForm onCreated={load} />}
           </section>

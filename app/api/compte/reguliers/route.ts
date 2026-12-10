@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentCustomer } from "@/lib/customerAuth";
-import { datesWithinCutoff, generateRecurringOrders } from "@/lib/regulars";
+import { generateRecurringOrders } from "@/lib/regulars";
 
 const MAX_QUANTITY = 12;
 const MAX_REGULARS_PER_CUSTOMER = 3;
 
-// Le client programme une livraison régulière (même quantité, même jour, chaque
-// semaine). Le goût reste choisi par le producteur. Actif tout de suite ; les
-// dates comprises dans le délai de modification sont sautées d'office.
+// Le client programme une livraison régulière (même quantité, même jour par
+// défaut, chaque semaine). Elle est active tout de suite ; il choisit ensuite le
+// goût et ajuste la date livraison par livraison depuis « Mon compte ».
 export async function POST(request: NextRequest) {
   const customer = await getCurrentCustomer();
   if (!customer) {
@@ -44,6 +44,23 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Évite un doublon : une livraison régulière créée par le producteur à ce
+  // nom, pas encore reliée à un compte, serait en double avec celle-ci.
+  const { data: sameName } = await supabaseAdmin
+    .from("regular_clients")
+    .select("id, customer_name")
+    .is("customer_id", null);
+  const key = customer.name.trim().toLowerCase();
+  if ((sameName ?? []).some((r) => (r.customer_name as string).trim().toLowerCase() === key)) {
+    return NextResponse.json(
+      {
+        error:
+          "Une livraison régulière existe déjà à ton nom : le producteur va la relier à ton compte, tu la retrouveras ici sous 24 h.",
+      },
+      { status: 409 }
+    );
+  }
+
   const { data, error } = await supabaseAdmin
     .from("regular_clients")
     .insert({
@@ -54,7 +71,6 @@ export async function POST(request: NextRequest) {
       unit_amount: null,
       customer_id: customer.id,
       created_by: "client",
-      skipped_dates: datesWithinCutoff(weekday),
     })
     .select()
     .single();

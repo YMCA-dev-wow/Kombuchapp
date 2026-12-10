@@ -5,6 +5,8 @@ export type Recipe = {
   quantity: number;
   default_restock_quantity: number;
   active: boolean;
+  // « Recette du moment » : mise en avant dans les listes de choix de goût.
+  is_featured: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -29,6 +31,8 @@ export type Order = {
   // Commande créée automatiquement pour un client régulier (et sa date d'origine).
   recurring_id: string | null;
   recurring_date: string | null;
+  // Qui a choisi le goût d'une livraison régulière (null = pas encore choisi).
+  flavor_set_by: "client" | "admin" | null;
   created_at: string;
 };
 
@@ -84,5 +88,15 @@ export type RegularClient = {
   customer_id: string | null;
   created_by: "admin" | "client";
   customers?: { email: string; name: string | null } | null;
+  created_at: string;
+};
+
+// Pause d'un client régulier : de start_date à end_date (null = sans fin).
+export type RegularPause = {
+  id: string;
+  regular_id: string;
+  start_date: string;
+  end_date: string | null;
+  created_by: "admin" | "client";
   created_at: string;
 };

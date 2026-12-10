@@ -12,6 +12,7 @@ export async function PATCH(
     quantity: number;
     defaultRestockQuantity: number;
     active: boolean;
+    isFeatured: boolean;
   }>;
 
   try {
@@ -27,6 +28,7 @@ export async function PATCH(
   if (body.defaultRestockQuantity !== undefined)
     update.default_restock_quantity = body.defaultRestockQuantity;
   if (body.active !== undefined) update.active = body.active;
+  if (typeof body.isFeatured === "boolean") update.is_featured = body.isFeatured;
 
   const { data, error } = await supabaseAdmin
     .from("recipes")

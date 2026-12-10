@@ -24,13 +24,16 @@ export default function AdminCommandesPage() {
   const [editError, setEditError] = useState<string | null>(null);
   // Goûts du catalogue pour le menu déroulant de modification.
   const [recipeNames, setRecipeNames] = useState<string[]>([]);
+  const [featuredNames, setFeaturedNames] = useState<string[]>([]);
 
   useEffect(() => {
     (async () => {
       const res = await fetch("/api/admin/recipes");
       const data = await res.json();
       if (res.ok) {
-        setRecipeNames((data.recipes as { name: string; active: boolean }[]).filter((r) => r.active).map((r) => r.name));
+        const active = (data.recipes as { name: string; active: boolean; is_featured: boolean }[]).filter((r) => r.active);
+        setRecipeNames(active.map((r) => r.name));
+        setFeaturedNames(active.filter((r) => r.is_featured).map((r) => r.name));
       }
     })();
   }, []);
@@ -133,6 +136,7 @@ export default function AdminCommandesPage() {
                     value={editFields.recipeName}
                     onChange={(name) => setEditFields({ ...editFields, recipeName: name })}
                     names={recipeNames}
+                    featured={featuredNames}
                     required
                   />
                   <div className="flex gap-2">

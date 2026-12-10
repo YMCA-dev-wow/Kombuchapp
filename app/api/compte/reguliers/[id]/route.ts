@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentCustomer } from "@/lib/customerAuth";
-import { clientMinDate, datesWithinCutoff, generateRecurringOrders, todayInParis } from "@/lib/regulars";
+import { generateRecurringOrders, todayInParis } from "@/lib/regulars";
 import type { RegularClient } from "@/lib/types";
 
 const MAX_QUANTITY = 12;
@@ -17,17 +17,20 @@ async function ownedRegular(id: string, customerId: string): Promise<RegularClie
   return (data as RegularClient | null) ?? null;
 }
 
-// Livraisons à venir encore modifiables par le client (au moins N jours avant
-// la date) : retirées quand il change de jour, met en pause ou arrête.
-async function cancelModifiableDeliveries(regularId: string): Promise<void> {
-  await supabaseAdmin
+// Livraisons à venir qui ne sont pas encore en F2 : seules celles-là suivent
+// les changements du client (une bouteille déjà lancée en F2 ne bouge plus).
+async function upcomingEditableOrders(regularId: string) {
+  return supabaseAdmin
     .from("orders")
-    .delete()
+    .select("id")
     .eq("recurring_id", regularId)
     .eq("delivery_status", "a_livrer")
-    .gte("recurring_date", clientMinDate());
+    .eq("in_f2", false)
+    .gte("recurring_date", todayInParis());
 }
 
+// Modification des réglages par défaut : quantité et jour de livraison. Les
+// pauses, les sauts et les goûts ont leurs propres routes.
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -42,7 +45,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Livraison régulière introuvable." }, { status: 404 });
   }
 
-  let body: { quantity?: number; weekday?: number; active?: boolean };
+  let body: { quantity?: number; weekday?: number };
   try {
     body = await request.json();
   } catch {
@@ -50,8 +53,6 @@ export async function PATCH(
   }
 
   const update: Record<string, unknown> = {};
-  let skipped = (before.skipped_dates ?? []).filter((d) => d >= todayInParis());
-
   if (body.quantity !== undefined) {
     const quantity = Number(body.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
@@ -59,40 +60,39 @@ export async function PATCH(
     }
     update.quantity = quantity;
   }
-  const newWeekday = body.weekday !== undefined ? Number(body.weekday) : before.weekday;
   if (body.weekday !== undefined) {
-    if (!Number.isInteger(newWeekday) || newWeekday < 1 || newWeekday > 7) {
+    const weekday = Number(body.weekday);
+    if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) {
       return NextResponse.json({ error: "Jour de livraison invalide." }, { status: 400 });
     }
-    update.weekday = newWeekday;
+    update.weekday = weekday;
   }
-  const newActive = typeof body.active === "boolean" ? body.active : before.active;
-  if (typeof body.active === "boolean") update.active = newActive;
-
-  const weekdayChanged = newWeekday !== before.weekday;
-  const resumed = !before.active && newActive;
-  const paused = before.active && !newActive;
-
-  // Changement de jour ou pause : les livraisons à venir encore modifiables
-  // sont annulées ; changement de jour ou reprise : les dates trop proches
-  // sont sautées d'office (aucune bouteille imposée à la dernière minute).
-  if (weekdayChanged || paused) await cancelModifiableDeliveries(id);
-  if (weekdayChanged || resumed) skipped = Array.from(new Set([...skipped, ...datesWithinCutoff(newWeekday)]));
-  update.skipped_dates = skipped;
+  if (Object.keys(update).length === 0) {
+    return NextResponse.json({ regular: before });
+  }
+  update.skipped_dates = (before.skipped_dates ?? []).filter((d) => d >= todayInParis());
 
   const { data, error } = await supabaseAdmin.from("regular_clients").update(update).eq("id", id).select().single();
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  // Nouvelle quantité : appliquée aux livraisons à venir encore modifiables.
+  // Nouvelle quantité : appliquée aux livraisons à venir pas encore en F2.
   if (update.quantity !== undefined && update.quantity !== before.quantity) {
     await supabaseAdmin
       .from("orders")
       .update({ quantity: update.quantity })
       .eq("recurring_id", id)
       .eq("delivery_status", "a_livrer")
-      .gte("recurring_date", clientMinDate());
+      .eq("in_f2", false)
+      .gte("recurring_date", todayInParis());
+  }
+  // Nouveau jour par défaut : les livraisons à venir (hors F2) repartent de zéro
+  // au nouveau jour. Pour déplacer UNE seule livraison, on change sa date.
+  if (update.weekday !== undefined && update.weekday !== before.weekday) {
+    const { data: editable } = await upcomingEditableOrders(id);
+    const ids = (editable ?? []).map((o) => o.id as string);
+    if (ids.length > 0) await supabaseAdmin.from("orders").delete().in("id", ids);
   }
 
   await generateRecurringOrders();
@@ -113,7 +113,9 @@ export async function DELETE(
   if (!regular) {
     return NextResponse.json({ error: "Livraison régulière introuvable." }, { status: 404 });
   }
-  await cancelModifiableDeliveries(id);
+  const { data: editable } = await upcomingEditableOrders(id);
+  const ids = (editable ?? []).map((o) => o.id as string);
+  if (ids.length > 0) await supabaseAdmin.from("orders").delete().in("id", ids);
   const { error } = await supabaseAdmin.from("regular_clients").delete().eq("id", id);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

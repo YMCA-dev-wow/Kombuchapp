@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentCustomer, getCustomerSession } from "@/lib/customerAuth";
-import { CLIENT_CUTOFF_DAYS, todayInParis, upcomingDeliveries } from "@/lib/regulars";
+import { addDays, generateRecurringOrders, todayInParis } from "@/lib/regulars";
+import { GENERATION_DAYS_AHEAD, PLACEHOLDER_RECIPE } from "@/lib/regularsShared";
 import type { RegularClient } from "@/lib/types";
 
 // Espace « Mon compte » : le client ne voit et ne modifie QUE ses propres
@@ -18,6 +19,16 @@ type HistoryRow = {
   recurring_id: string | null;
 };
 
+type DeliveryRow = {
+  id: string;
+  recurring_id: string;
+  recurring_date: string;
+  delivery_date: string;
+  recipe_name_snapshot: string;
+  in_f2: boolean;
+  flavor_set_by: "client" | "admin" | null;
+};
+
 export async function GET() {
   const customer = await getCurrentCustomer();
   if (!customer) {
@@ -29,18 +40,76 @@ export async function GET() {
   session.customerId = customer.id;
   await session.save();
 
+  // Les livraisons des 2 prochaines semaines existent (idempotent).
+  await generateRecurringOrders();
+  const today = todayInParis();
+
   const { data: regularRows } = await supabaseAdmin
     .from("regular_clients")
     .select("*")
     .eq("customer_id", customer.id)
     .order("created_at", { ascending: true });
-  const regulars = ((regularRows ?? []) as RegularClient[]).map((r) => ({
-    id: r.id,
-    quantity: r.quantity,
-    weekday: r.weekday,
-    active: r.active,
-    deliveries: upcomingDeliveries(r),
-  }));
+  const regularList = (regularRows ?? []) as RegularClient[];
+  const regularIds = regularList.map((r) => r.id);
+
+  const [{ data: orderRows }, { data: pauseRows }, { data: recipeRows }] = await Promise.all([
+    regularIds.length > 0
+      ? supabaseAdmin
+          .from("orders")
+          .select("id, recurring_id, recurring_date, delivery_date, recipe_name_snapshot, in_f2, flavor_set_by")
+          .in("recurring_id", regularIds)
+          .eq("delivery_status", "a_livrer")
+          .gte("delivery_date", today)
+          .order("delivery_date", { ascending: true })
+      : Promise.resolve({ data: [] as DeliveryRow[] }),
+    regularIds.length > 0
+      ? supabaseAdmin
+          .from("regular_pauses")
+          .select("id, regular_id, start_date, end_date")
+          .in("regular_id", regularIds)
+          .or(`end_date.is.null,end_date.gte.${today}`)
+          .order("start_date", { ascending: true })
+      : Promise.resolve({ data: [] as { id: string; regular_id: string; start_date: string; end_date: string | null }[] }),
+    supabaseAdmin.from("recipes").select("name, is_featured").eq("active", true).order("name"),
+  ]);
+  const orders = (orderRows ?? []) as DeliveryRow[];
+  const pauses = pauseRows ?? [];
+
+  const windowEnd = addDays(today, GENERATION_DAYS_AHEAD);
+  const regulars = regularList.map((r) => {
+    const mine = orders.filter((o) => o.recurring_id === r.id);
+    const deliveries = mine.map((o) => ({
+      orderId: o.id,
+      date: o.delivery_date,
+      recurringDate: o.recurring_date,
+      recipe: o.recipe_name_snapshot === PLACEHOLDER_RECIPE ? null : o.recipe_name_snapshot,
+      locked: o.in_f2,
+      flavorBy: o.flavor_set_by,
+      skipped: false,
+    }));
+    // Livraisons sautées à venir (sans commande), pour pouvoir les rétablir.
+    const existingDates = new Set(mine.map((o) => o.recurring_date));
+    const skipped = (r.skipped_dates ?? [])
+      .filter((d) => d >= today && d <= windowEnd && !existingDates.has(d))
+      .map((d) => ({
+        orderId: null,
+        date: d,
+        recurringDate: d,
+        recipe: null,
+        locked: false,
+        flavorBy: null,
+        skipped: true,
+      }));
+    return {
+      id: r.id,
+      quantity: r.quantity,
+      weekday: r.weekday,
+      deliveries: [...deliveries, ...skipped].sort((a, b) => (a.date < b.date ? -1 : 1)),
+      pauses: pauses
+        .filter((p) => p.regular_id === r.id)
+        .map((p) => ({ id: p.id, start: p.start_date, end: p.end_date })),
+    };
+  });
 
   // Historique : commandes passées avec son adresse email (jokers LIKE
   // neutralisés) + livraisons de ses clients réguliers déjà livrées.
@@ -54,15 +123,12 @@ export async function GET() {
       .ilike("customer_email", emailPattern)
       .order("created_at", { ascending: false })
       .limit(60),
-    regulars.length > 0
+    regularIds.length > 0
       ? supabaseAdmin
           .from("orders")
           .select(select)
           .eq("status", "confirmee")
-          .in(
-            "recurring_id",
-            regulars.map((r) => r.id)
-          )
+          .in("recurring_id", regularIds)
           .eq("delivery_status", "livree")
           .order("created_at", { ascending: false })
           .limit(60)
@@ -89,7 +155,8 @@ export async function GET() {
     customer: { email: customer.email, name: customer.name },
     regulars,
     history,
-    cutoffDays: CLIENT_CUTOFF_DAYS,
+    today,
+    recipes: (recipeRows ?? []).map((r) => ({ name: r.name as string, featured: r.is_featured === true })),
   });
 }
 

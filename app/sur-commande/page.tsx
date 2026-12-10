@@ -30,11 +30,16 @@ export default function SurCommandePage() {
   // Goûts du catalogue proposés dans le menu (même en rupture : on peut
   // commander un goût qui n'est plus en stock).
   const [recipeNames, setRecipeNames] = useState<string[]>([]);
+  // « Recettes du moment » : proposées en premier dans le menu.
+  const [featuredNames, setFeaturedNames] = useState<string[]>([]);
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("recipes").select("name").eq("active", true).order("name");
-      if (data) setRecipeNames(data.map((r) => r.name as string));
+      const { data } = await supabase.from("recipes").select("name, is_featured").eq("active", true).order("name");
+      if (data) {
+        setRecipeNames(data.map((r) => r.name as string));
+        setFeaturedNames(data.filter((r) => r.is_featured).map((r) => r.name as string));
+      }
     })();
   }, []);
   const [details, setDetails] = useState("");
@@ -103,6 +108,7 @@ export default function SurCommandePage() {
                 value={line.recipeName}
                 onChange={(name) => updateLine(line.id, { recipeName: name })}
                 names={recipeNames}
+                featured={featuredNames}
                 required
                 otherPlaceholder="Ex : Kombucha Fraise-Basilic"
               />

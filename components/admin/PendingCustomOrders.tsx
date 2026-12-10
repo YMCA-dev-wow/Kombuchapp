@@ -79,6 +79,8 @@ const F2_BADGE = "rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-mediu
 // Livraison d'un client régulier, et goût encore à renseigner.
 const REGULAR_BADGE = "rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-medium text-sky-900";
 const TODO_BADGE = "rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-800";
+// Goût choisi par le client lui-même depuis son compte.
+const CLIENT_BADGE = "rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-900";
 function cardClass(inF2: boolean): string {
   return `space-y-2 rounded-lg border p-3 ${inF2 ? "border-amber-300 bg-amber-100" : "border-border bg-white/70"}`;
 }
@@ -459,6 +461,7 @@ export function PendingCustomOrders({
           value={editFields.recipeName}
           onChange={(name) => setEditFields({ ...editFields, recipeName: name })}
           names={recipes.map((r) => r.name)}
+          featured={recipes.filter((r) => r.is_featured).map((r) => r.name)}
           required
         />
         <div className="flex gap-2">
@@ -536,6 +539,9 @@ export function PendingCustomOrders({
               {item.kind === "livraison" && item.order.recurring_id && (
                 <span className={`ml-1.5 ${REGULAR_BADGE}`}>Régulier</span>
               )}
+              {item.kind === "livraison" && item.order.flavor_set_by === "client" && (
+                <span className={`ml-1.5 ${CLIENT_BADGE}`}>choisi par le client</span>
+              )}
               {item.recipe === PLACEHOLDER_RECIPE && <span className={`ml-1.5 ${TODO_BADGE}`}>goût à renseigner</span>}
             </span>
             <span className="shrink-0">× {item.quantity}</span>
@@ -604,11 +610,15 @@ export function PendingCustomOrders({
           className="w-full rounded-lg border border-border bg-white px-2 py-2 text-sm"
         >
           <option value="">-- Recette hors catalogue --</option>
-          {recipes.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name} ({r.quantity} en stock)
-            </option>
-          ))}
+          {/* Recettes du moment en premier, marquées d'une étoile. */}
+          {[...recipes]
+            .sort((a, b) => Number(b.is_featured) - Number(a.is_featured))
+            .map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.is_featured ? "★ " : ""}
+                {r.name} ({r.quantity} en stock)
+              </option>
+            ))}
         </select>
 
         {recipe && (
@@ -707,6 +717,7 @@ export function PendingCustomOrders({
             </span>
             {inF2 && <span className={F2_BADGE}>F2</span>}
             {order.recurring_id && <span className={REGULAR_BADGE}>Régulier</span>}
+            {order.flavor_set_by === "client" && <span className={CLIENT_BADGE}>choisi par le client</span>}
             {order.recipe_name_snapshot === PLACEHOLDER_RECIPE && <span className={TODO_BADGE}>goût à renseigner</span>}
           </p>
           <p className="text-xs text-muted">

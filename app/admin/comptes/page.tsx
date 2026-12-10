@@ -67,7 +67,13 @@ function AccountCard({
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setNameKey("");
-      onDone(`${data.updated} commande${data.updated > 1 ? "s" : ""} de « ${selected.label} » rattachée${data.updated > 1 ? "s" : ""} à ${account.email}.`);
+      const regulars =
+        data.linkedRegulars > 0
+          ? ` ${data.linkedRegulars} livraison${data.linkedRegulars > 1 ? "s" : ""} régulière${data.linkedRegulars > 1 ? "s" : ""} reliée${data.linkedRegulars > 1 ? "s" : ""} à son compte.`
+          : "";
+      onDone(
+        `${data.updated} commande${data.updated > 1 ? "s" : ""} de « ${selected.label} » rattachée${data.updated > 1 ? "s" : ""} à ${account.email}.${regulars}`
+      );
     } else {
       setError(data.error ?? "Erreur lors du rattachement.");
     }

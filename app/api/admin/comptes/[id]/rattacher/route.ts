@@ -43,13 +43,24 @@ export async function POST(
         (o.customer_email as string | null)?.trim().toLowerCase() !== email
     )
     .map((o) => o.id as string);
-  if (ids.length === 0) {
-    return NextResponse.json({ updated: 0 });
+
+  if (ids.length > 0) {
+    const { error: updateError } = await supabaseAdmin.from("orders").update({ customer_email: email }).in("id", ids);
+    if (updateError) {
+      return NextResponse.json({ error: updateError.message }, { status: 500 });
+    }
   }
 
-  const { error: updateError } = await supabaseAdmin.from("orders").update({ customer_email: email }).in("id", ids);
-  if (updateError) {
-    return NextResponse.json({ error: updateError.message }, { status: 500 });
+  // Les clients réguliers créés par le producteur à ce nom (pas encore reliés à
+  // un compte) sont reliés au compte : le client les retrouve dans « Mon compte »
+  // et peut les gérer, sans risque de doublon.
+  const { data: regulars } = await supabaseAdmin.from("regular_clients").select("id, customer_name").is("customer_id", null);
+  const regularIds = (regulars ?? [])
+    .filter((r) => (r.customer_name as string).trim().toLowerCase() === nameKey)
+    .map((r) => r.id as string);
+  if (regularIds.length > 0) {
+    await supabaseAdmin.from("regular_clients").update({ customer_id: id }).in("id", regularIds);
   }
-  return NextResponse.json({ updated: ids.length });
+
+  return NextResponse.json({ updated: ids.length, linkedRegulars: regularIds.length });
 }
