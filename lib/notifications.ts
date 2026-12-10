@@ -489,13 +489,20 @@ export async function sendLoginEmail(
   email: string,
   link: string,
   code: string,
-  validMinutes: number
+  validMinutes: number,
+  isNewAccount = false
 ): Promise<void> {
   if (!resend) {
     console.log("[notifications:email] RESEND_API_KEY absent, email de connexion ignoré.");
     return;
   }
+  // Première connexion = création du compte : on prévient que l'historique des
+  // commandes passées apparaît après l'association faite à la main par le producteur.
+  const welcomeNote = isNewAccount
+    ? `<p>C'est ta première connexion, bienvenue ! Si tu as déjà passé commande auprès de moi, ton historique et tes statistiques seront visibles sur ton compte <strong>sous 24 h</strong> : le temps pour moi de relier tes commandes précédentes à cette adresse.</p>`
+    : "";
   const html = `<p>Bonjour,</p>
+                ${welcomeNote}
                 <p>Voici ton lien pour te connecter à ton espace YMCA Kombucha :</p>
                 <p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#7a8450;color:#ffffff;border-radius:999px;text-decoration:none">Me connecter</a></p>
                 <p>Ce lien est valable ${validMinutes} minutes et ne fonctionne qu'une seule fois.</p>

@@ -442,8 +442,9 @@ export default function ComptePage() {
             <h2 className="text-sm font-medium">Mes commandes précédentes</h2>
             {me.history.length === 0 ? (
               <p className="text-sm text-muted">
-                Aucune commande retrouvée pour le moment. Tes commandes passées avec cette adresse email, et les
-                livraisons de tes régulières déjà faites, apparaîtront ici.
+                Aucune commande retrouvée pour le moment. Si tu as déjà passé commande, ton historique apparaîtra ici
+                sous 24 h (le temps de relier tes commandes précédentes à cette adresse). Les commandes passées avec
+                cette adresse email et les livraisons de tes régulières déjà faites s&apos;affichent ici.
               </p>
             ) : (
               <div className="space-y-2 rounded-xl border border-border bg-white/60 p-3 text-sm">

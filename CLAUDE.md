@@ -106,3 +106,6 @@ Elles existent **à deux endroits** : `.env.local` (local) et Vercel → Setting
 
 - Notifications Web Push (PWA) pour le producteur et les clients, via un nouveau canal dans `lib/notifications.ts`.
 - Bouton « Déjà traitée » dans la zone « À honorer » (clore une demande sans créer de vente).
+- **Bug d'affichage mobile (signalé le 10/12/2026)** : dans le pied de page (`app/layout.tsx`), le lien « Mon compte » est coupé en deux lignes (« Mon » / « compte ») sur téléphone. À corriger : empêcher le retour à la ligne à l'intérieur d'un lien (`whitespace-nowrap`) et laisser les liens passer à la ligne entre eux (`flex flex-wrap justify-center gap-x-…`).
+- Étape 2 des comptes clients : relier le compte à la boutique pour que les commandes passées en ligne apparaissent automatiquement dans l'historique.
+- Option « Valider toute la demande » pour une demande « sur commande » à plusieurs goûts (aujourd'hui : une validation, donc un email, par goût).

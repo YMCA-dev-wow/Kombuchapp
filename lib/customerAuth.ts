@@ -129,7 +129,10 @@ export async function requestLogin(email: string, siteUrl: string): Promise<void
     return;
   }
 
-  await sendLoginEmail(email, `${siteUrl}/compte/connexion?token=${token}`, code, LOGIN_VALID_MINUTES);
+  // Pas encore de compte pour cette adresse : l'email contient un petit mot de
+  // bienvenue (historique des commandes passées visible sous 24 h).
+  const { data: existing } = await supabaseAdmin.from("customers").select("id").eq("email", email).maybeSingle();
+  await sendLoginEmail(email, `${siteUrl}/compte/connexion?token=${token}`, code, LOGIN_VALID_MINUTES, !existing);
 }
 
 // Consomme un lien de connexion (usage unique, en une seule requête atomique).
