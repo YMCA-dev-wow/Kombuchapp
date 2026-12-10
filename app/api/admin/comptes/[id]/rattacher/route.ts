@@ -11,14 +11,16 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  let body: { nameKey?: string };
+  let body: { nameKey?: string; nameKeys?: string[] };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
   }
-  const nameKey = (body.nameKey ?? "").trim().toLowerCase();
-  if (!nameKey) {
+  // Un ou plusieurs noms à la fois (nameKeys) ; nameKey reste accepté.
+  const rawKeys = Array.isArray(body.nameKeys) ? body.nameKeys : body.nameKey ? [body.nameKey] : [];
+  const nameKeys = new Set(rawKeys.map((k) => String(k).trim().toLowerCase()).filter(Boolean));
+  if (nameKeys.size === 0) {
     return NextResponse.json({ error: "Choisis le nom à rattacher." }, { status: 400 });
   }
 
@@ -36,10 +38,11 @@ export async function POST(
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  const nameKeysObj = Object.fromEntries([...nameKeys].map((k) => [k, true]));
   const ids = (orders ?? [])
     .filter(
       (o) =>
-        ((o.customer_name as string | null) ?? "").trim().toLowerCase() === nameKey &&
+        ((o.customer_name as string | null) ?? "").trim().toLowerCase() in nameKeysObj &&
         (o.customer_email as string | null)?.trim().toLowerCase() !== email
     )
     .map((o) => o.id as string);
@@ -56,7 +59,7 @@ export async function POST(
   // et peut les gérer, sans risque de doublon.
   const { data: regulars } = await supabaseAdmin.from("regular_clients").select("id, customer_name").is("customer_id", null);
   const regularIds = (regulars ?? [])
-    .filter((r) => (r.customer_name as string).trim().toLowerCase() === nameKey)
+    .filter((r) => (r.customer_name as string).trim().toLowerCase() in nameKeysObj)
     .map((r) => r.id as string);
   if (regularIds.length > 0) {
     await supabaseAdmin.from("regular_clients").update({ customer_id: id }).in("id", regularIds);

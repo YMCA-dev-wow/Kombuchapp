@@ -35,7 +35,8 @@ function AccountCard({
   groups: NameGroup[];
   onDone: (message: string) => void;
 }) {
-  const [nameKey, setNameKey] = useState("");
+  const [keys, setKeys] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,15 +45,22 @@ function AccountCard({
     const sb = isSuggested(account, b) ? 0 : 1;
     return sa - sb || a.label.localeCompare(b.label, "fr");
   });
-  const selected = groups.find((g) => g.key === nameKey);
+  const selectedGroups = groups.filter((g) => keys.includes(g.key));
+  const totalOrders = selectedGroups.reduce((n, g) => n + g.orders, 0);
+  const totalBottles = selectedGroups.reduce((n, g) => n + g.bottles, 0);
+  const labels = selectedGroups.map((g) => `« ${g.label} »`).join(", ");
+
+  function toggle(key: string) {
+    setKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  }
 
   async function attach() {
-    if (!selected) return;
-    const others = selected.emails.filter((e) => e !== account.email.toLowerCase());
+    if (selectedGroups.length === 0) return;
+    const others = [...new Set(selectedGroups.flatMap((g) => g.emails))].filter((e) => e !== account.email.toLowerCase());
     const warning = others.length > 0 ? `\nAttention : certaines de ces commandes ont déjà l'adresse ${others.join(", ")}, elle sera remplacée.` : "";
     if (
       !window.confirm(
-        `Rattacher les ${selected.orders} commande(s) de « ${selected.label} » (${selected.bottles} bouteille(s)) au compte ${account.email} ?${warning}`
+        `Rattacher les ${totalOrders} commande(s) de ${labels} (${totalBottles} bouteille(s)) au compte ${account.email} ?${warning}`
       )
     ) {
       return;
@@ -62,17 +70,18 @@ function AccountCard({
     const res = await fetch(`/api/admin/comptes/${account.id}/rattacher`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nameKey }),
+      body: JSON.stringify({ nameKeys: keys }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      setNameKey("");
+      setKeys([]);
+      setOpen(false);
       const regulars =
         data.linkedRegulars > 0
           ? ` ${data.linkedRegulars} livraison${data.linkedRegulars > 1 ? "s" : ""} régulière${data.linkedRegulars > 1 ? "s" : ""} reliée${data.linkedRegulars > 1 ? "s" : ""} à son compte.`
           : "";
       onDone(
-        `${data.updated} commande${data.updated > 1 ? "s" : ""} de « ${selected.label} » rattachée${data.updated > 1 ? "s" : ""} à ${account.email}.${regulars}`
+        `${data.updated} commande${data.updated > 1 ? "s" : ""} de ${labels} rattachée${data.updated > 1 ? "s" : ""} à ${account.email}.${regulars}`
       );
     } else {
       setError(data.error ?? "Erreur lors du rattachement.");
@@ -92,27 +101,36 @@ function AccountCard({
           {account.regulars > 0 ? ` · ${account.regulars} livraison${account.regulars > 1 ? "s" : ""} régulière${account.regulars > 1 ? "s" : ""}` : ""}
         </p>
       </div>
-      <div className="flex gap-2">
-        <select
-          aria-label="Nom utilisé dans les commandes"
-          value={nameKey}
-          onChange={(e) => setNameKey(e.target.value)}
-          className="min-w-0 flex-1 rounded-lg border border-border bg-white px-2 py-2 text-sm"
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="w-full rounded-lg border border-border bg-white px-2 py-2 text-left text-sm"
         >
-          <option value="">-- Nom utilisé dans tes commandes --</option>
-          {sorted.map((g) => (
-            <option key={g.key} value={g.key}>
-              {isSuggested(account, g) ? "★ " : ""}
-              {g.label} ({g.orders} commande{g.orders > 1 ? "s" : ""})
-            </option>
-          ))}
-        </select>
+          {selectedGroups.length === 0
+            ? "-- Noms utilisés dans tes commandes --"
+            : `${selectedGroups.length} nom${selectedGroups.length > 1 ? "s" : ""} choisi${selectedGroups.length > 1 ? "s" : ""} : ${selectedGroups.map((g) => g.label).join(", ")}`}
+          <span className="float-right text-muted">{open ? "▲" : "▼"}</span>
+        </button>
+        {open && (
+          <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-border bg-white p-2">
+            {sorted.map((g) => (
+              <label key={g.key} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={keys.includes(g.key)} onChange={() => toggle(g.key)} />
+                <span>
+                  {isSuggested(account, g) ? "★ " : ""}
+                  {g.label} ({g.orders} commande{g.orders > 1 ? "s" : ""})
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
         <button
           onClick={attach}
-          disabled={!selected || busy}
-          className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground disabled:opacity-40"
+          disabled={selectedGroups.length === 0 || busy}
+          className="rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground disabled:opacity-40"
         >
-          Rattacher
+          Rattacher{selectedGroups.length > 1 ? ` les ${selectedGroups.length} noms` : ""}
         </button>
       </div>
       {error && <p className="text-xs text-danger">{error}</p>}
@@ -148,7 +166,7 @@ export default function AdminComptesPage() {
       <p className="text-xs text-muted">
         Quand un client crée son compte, tu reçois un email. Associe ici son adresse au nom que tu avais noté dans ses
         commandes précédentes : il retrouvera son historique et ses statistiques dans « Mon compte ». Les noms qui
-        ressemblent au compte sont proposés en premier (★). Seules les commandes portant exactement le nom choisi sont
+        ressemblent au compte sont proposés en premier (★). Tu peux cocher plusieurs noms d&apos;un coup. Seules les commandes portant exactement un nom coché sont
         rattachées (« Pauline » et « Pauline RH » restent distincts).
       </p>
 
