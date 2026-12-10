@@ -39,22 +39,22 @@ export default function RootLayout({
         <Header />
         <main className="mx-auto w-full max-w-md flex-1 px-4 py-6">{children}</main>
         <footer className="mx-auto w-full max-w-md px-4 py-6 text-center text-xs text-muted">
-          {/* whitespace-nowrap : un lien ne se coupe jamais en deux lignes, ce sont les liens qui passent à la ligne. */}
-          <a href="/decharge-responsabilite.pdf" download className="whitespace-nowrap underline">
-            Décharge de responsabilité (PDF)
-          </a>
-          <span className="px-2">&middot;</span>
-          <Link href="/contact" className="whitespace-nowrap">
-            Contact
-          </Link>
-          <span className="px-2">&middot;</span>
-          <Link href="/compte" className="whitespace-nowrap">
-            Mon compte
-          </Link>
-          <span className="px-2">&middot;</span>
-          <Link href="/admin/login" className="whitespace-nowrap">
-            Espace producteur
-          </Link>
+          {/* Liens en flex-wrap : ils passent à la ligne entre eux, sans jamais se couper en deux
+              ni déborder de l'écran (un texte sans espace entre les liens ne pouvait pas se casser). */}
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <a href="/decharge-responsabilite.pdf" download className="whitespace-nowrap underline">
+              Décharge de responsabilité (PDF)
+            </a>
+            <Link href="/contact" className="whitespace-nowrap">
+              Contact
+            </Link>
+            <Link href="/compte" className="whitespace-nowrap">
+              Mon compte
+            </Link>
+            <Link href="/admin/login" className="whitespace-nowrap">
+              Espace producteur
+            </Link>
+          </div>
           <InstallAppLink />
         </footer>
       </body>
