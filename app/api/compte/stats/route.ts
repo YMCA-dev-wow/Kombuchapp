@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { getCurrentCustomer } from "@/lib/customerAuth";
+import { EXCLUDED_FROM_RANKINGS } from "@/lib/rewind";
 
 // Statistiques personnelles du client connecté. Il ne reçoit que SES chiffres
 // et son classement anonyme : jamais le nom ni les quantités d'un autre client.
@@ -99,7 +100,7 @@ export async function GET() {
     totalsByName.set(key, (totalsByName.get(key) ?? 0) + row.quantity);
   }
   const others = Array.from(totalsByName.entries())
-    .filter(([name]) => !ownNames.has(name))
+    .filter(([name]) => !ownNames.has(name) && !EXCLUDED_FROM_RANKINGS.includes(name))
     .map(([, count]) => count);
   const rank =
     total > 0

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { WEEKDAYS } from "@/lib/regularsShared";
 import { CustomerStats } from "@/components/CustomerStats";
+import { RewindBanner } from "@/components/RewindBanner";
 
 type Delivery = { date: string; skipped: boolean; modifiable: boolean };
 type Regular = { id: string; quantity: number; weekday: number; active: boolean; deliveries: Delivery[] };
@@ -430,6 +431,8 @@ export default function ComptePage() {
         </form>
       ) : (
         <>
+          <RewindBanner />
+
           <section className="space-y-3">
             <h2 className="text-sm font-medium">Mes livraisons régulières</h2>
             {me.regulars.map((r) => (
